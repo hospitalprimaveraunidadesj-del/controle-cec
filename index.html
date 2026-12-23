@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CONTROLE CEC | Estoque Hospitalar</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="brandmark">CEC</div><div><strong>CONTROLE CEC</strong><small>Gestão de materiais e estoque</small></div></div>
+  <div id="userbox" class="userbox hidden"><span id="useremail"></span><button class="btn btn-light" id="logout">Sair</button></div>
+</header>
+
+<section id="setup" class="login-card hidden">
+  <h1>Configuração necessária</h1>
+  <p>O endereço e a chave pública do projeto Supabase ainda não foram configurados.</p>
+  <p>Abra <b>config.js</b> e preencha SUPABASE_URL e SUPABASE_ANON_KEY conforme as instruções do LEIA-ME.</p>
+</section>
+
+<section id="login" class="login-card hidden">
+  <div class="eyebrow">ACESSO RESTRITO</div><h1>Entrar no sistema</h1>
+  <p class="muted">Use seu usuário institucional autorizado.</p>
+  <label>E-mail</label><input id="email" type="email" autocomplete="username" placeholder="seu.email@hospital.com">
+  <label>Senha</label><input id="password" type="password" autocomplete="current-password" placeholder="Sua senha">
+  <div id="loginerror" class="error hidden"></div>
+  <button id="loginbtn" class="btn btn-primary full">Entrar</button>
+  <p class="hint">As contas são criadas pelo administrador do projeto. Não há cadastro público.</p>
+</section>
+
+<main id="dashboard" class="hidden">
+  <section class="welcome"><div><div class="eyebrow">PAINEL OPERACIONAL</div><h1>Estoque hospitalar</h1><p class="muted">Acompanhamento centralizado de materiais.</p></div><button id="refresh" class="btn btn-light">↻ Atualizar</button></section>
+  <section class="metrics">
+    <article class="metric"><span>Materiais cadastrados</span><strong id="count">0</strong></article>
+    <article class="metric"><span>Itens com estoque baixo</span><strong id="lowcount">0</strong></article>
+    <article class="metric"><span>Unidades em estoque</span><strong id="totalqty">0</strong></article>
+  </section>
+  <nav class="actions">
+    <button id="newproduct" class="btn btn-primary">＋ Cadastrar material</button>
+    <button id="entry" class="btn btn-light">Registrar entrada</button>
+    <button id="exit" class="btn btn-light">Registrar saída</button>
+    <button id="history" class="btn btn-light">Histórico</button>
+    <button id="audit" class="btn btn-light">Auditoria</button>
+  </nav>
+  <section class="panel">
+    <div class="panel-head"><div><h2 id="tabletitle">Materiais</h2><p class="muted">Saldo atualizado a partir do banco central.</p></div><input id="search" class="search" placeholder="Buscar por código ou material"></div>
+    <div class="table-wrap"><table><thead id="thead"><tr><th>Código</th><th>Material</th><th>Saldo</th><th>Unidade</th><th>Mínimo</th><th>Setor / Local</th><th>Situação</th></tr></thead><tbody id="tbody"></tbody></table></div>
+  </section>
+  <p class="disclaimer">Versão inicial de desenvolvimento. Não inserir dados de pacientes. Não utilizar em operação assistencial real antes da homologação institucional.</p>
+</main>
+
+<div id="modal" class="modal hidden"><div class="dialog"><div class="dialog-head"><h2 id="modal-title"></h2><button id="closemodal" class="xbtn">×</button></div><div id="modal-content"></div><div class="dialog-actions"><button id="cancelmodal" class="btn btn-light">Cancelar</button><button id="savemodal" class="btn btn-primary">Salvar</button></div></div></div>
+<div id="toast" class="toast hidden"></div>
+<script src="app.js"></script>
+</body></html>
