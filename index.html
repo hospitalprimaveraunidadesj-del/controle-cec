@@ -26,7 +26,28 @@
   <label>Senha</label><input id="password" type="password" autocomplete="current-password" placeholder="Sua senha">
   <div id="loginerror" class="error hidden"></div>
   <button id="loginbtn" class="btn btn-primary full">Entrar</button>
+  <button id="forgotbtn" class="btn btn-light full" type="button">Esqueci minha senha</button>
   <p class="hint">As contas são criadas pelo administrador do projeto. Não há cadastro público.</p>
+</section>
+
+<section id="recovery" class="login-card hidden">
+  <div class="eyebrow">RECUPERAÇÃO DE ACESSO</div>
+  <h1>Criar nova senha</h1>
+  <p class="muted">Digite sua nova senha e confirme para atualizar seu acesso.</p>
+  <label>Nova senha</label><input id="newpassword" type="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres">
+  <label>Confirmar nova senha</label><input id="confirmpassword" type="password" autocomplete="new-password" placeholder="Digite novamente a senha">
+  <div id="recoveryerror" class="error hidden"></div>
+  <button id="savepasswordbtn" class="btn btn-primary full">Salvar nova senha</button>
+</section>
+
+<section id="forgot" class="login-card hidden">
+  <div class="eyebrow">RECUPERAR ACESSO</div>
+  <h1>Redefinir senha</h1>
+  <p class="muted">Informe seu e-mail cadastrado. Enviaremos um link para criar uma nova senha.</p>
+  <label>E-mail</label><input id="recoveryemail" type="email" autocomplete="email" placeholder="seu.email@hospital.com">
+  <div id="forgoterror" class="error hidden"></div>
+  <button id="sendrecoverybtn" class="btn btn-primary full">Enviar link de recuperação</button>
+  <button id="backloginbtn" class="btn btn-light full" type="button">Voltar ao login</button>
 </section>
 
 <main id="dashboard" class="hidden">
