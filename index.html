@@ -2,14 +2,16 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CONTROLE CEC | Estoque Hospitalar</title>
+<title>CONTROLE CEC | Rede Primavera Saúde</title>
+<link rel="icon" type="image/png" href="assets/logo-rede-primavera.png">
+<meta name="theme-color" content="#173b63">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><div class="brandmark">CEC</div><div><strong>CONTROLE CEC</strong><small>Gestão de materiais e estoque</small></div></div>
+  <div class="brand"><img class="brand-logo" src="assets/logo-rede-primavera.png" alt="Rede Primavera Saúde"><div><strong>CONTROLE CEC</strong><small>Gestão de materiais e estoque</small></div></div>
   <div id="userbox" class="userbox hidden"><span id="useremail"></span><button class="btn btn-light" id="logout">Sair</button></div>
 </header>
 
@@ -57,16 +59,20 @@
     <article class="metric"><span>Itens com estoque baixo</span><strong id="lowcount">0</strong></article>
     <article class="metric"><span>Unidades em estoque</span><strong id="totalqty">0</strong></article>
   </section>
+  <section class="dashboard-grid">
+    <article class="panel chart-panel"><div class="panel-head"><div><h2>Visão do estoque</h2><p class="muted">Materiais por situação</p></div></div><div id="stockchart" class="chart-area"></div></article>
+    <article class="panel chart-panel"><div class="panel-head"><div><h2>Movimentações recentes</h2><p class="muted">Entradas e saídas registradas</p></div></div><div id="movementchart" class="chart-area"></div></article>
+  </section>
   <nav class="actions">
     <button id="newproduct" class="btn btn-primary">＋ Cadastrar material</button>
     <button id="entry" class="btn btn-light">Registrar entrada</button>
     <button id="exit" class="btn btn-light">Registrar saída</button>
     <button id="history" class="btn btn-light">Histórico</button>
-    <button id="audit" class="btn btn-light">Auditoria</button>
+    <button id="audit" class="btn btn-light">Auditoria</button><span id="adminbadge" class="admin-badge hidden">Administrador</span>
   </nav>
   <section class="panel">
     <div class="panel-head"><div><h2 id="tabletitle">Materiais</h2><p class="muted">Saldo atualizado a partir do banco central.</p></div><input id="search" class="search" placeholder="Buscar por código ou material"></div>
-    <div class="table-wrap"><table><thead id="thead"><tr><th>Código</th><th>Material</th><th>Saldo</th><th>Unidade</th><th>Mínimo</th><th>Setor / Local</th><th>Situação</th></tr></thead><tbody id="tbody"></tbody></table></div>
+    <div class="table-wrap"><table><thead id="thead"><tr><th>Código</th><th>Material</th><th>Saldo</th><th>Unidade</th><th>Mínimo</th><th>Setor / Local</th><th>Situação</th><th id="actionshead" class="hidden">Ações</th></tr></thead><tbody id="tbody"></tbody></table></div>
   </section>
   <p class="disclaimer">Versão inicial de desenvolvimento. Não inserir dados de pacientes. Não utilizar em operação assistencial real antes da homologação institucional.</p>
 </main>
