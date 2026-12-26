@@ -2,6 +2,6 @@
 // Estes valores identificam o projeto e a chave anon/public (não é a service_role).
 // Configuração do Supabase
 window.CEC_CONFIG = {
-    SUPABASE_URL: "https://SEU-PROJETO.supabase.co",
+    SUPABASE_URL: "https://fokmphjqbltjklfbland.supabase.co",
     SUPABASE_ANON_KEY: "sb_publishable_SUA_CHAVE_PUBLICA"
 };
