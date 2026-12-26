@@ -66,7 +66,7 @@ async function showApp(){
  await loadProfile();await loadProducts();await loadCharts();
 }
 async function loadProfile(){
- try{const {data,error}=await sb.from('profiles').select('role').eq('id',session.user.id).single();if(error)throw error;isAdmin=data?.role==='admin';}
+ try{const {data,error}=await sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle();if(error)throw error;const roles=[data?.role,session?.user?.app_metadata?.role].map(v=>String(v||'').trim().toUpperCase());isAdmin=roles.some(v=>['ADMIN','ADM','ADMINISTRADOR'].includes(v));}
  catch(e){isAdmin=false;console.warn('Perfil/permissão:',e.message)}
  $('adminbadge').classList.toggle('hidden',!isAdmin);
 }
@@ -91,7 +91,8 @@ function closeModal(){$('modal').classList.add('hidden')}
 function productModal(){openModal('Cadastrar material',`<label>Código</label><input class="field" id="fcode"><label>Nome do material *</label><input class="field" id="fname"><label>Unidade</label><input class="field" id="funit" value="UN"><label>Estoque mínimo</label><input class="field" id="fmin" type="number" min="0" step="0.01" value="0"><label>Setor / localização</label><input class="field" id="floc">`,'product')}
 window.editProduct=id=>{const p=products.find(x=>x.id===id);if(!p)return;openModal('Editar material',`<input id="fid" type="hidden" value="${p.id}"><label>Código</label><input class="field" id="fcode" value="${esc(p.code||'')}"><label>Nome do material *</label><input class="field" id="fname" value="${esc(p.name)}"><label>Unidade</label><input class="field" id="funit" value="${esc(p.unit)}"><label>Estoque mínimo</label><input class="field" id="fmin" type="number" min="0" step="0.01" value="${p.min_stock}"><label>Setor / localização</label><input class="field" id="floc" value="${esc(p.location||'')}">`,'editproduct')}
 window.deactivateProduct=async id=>{if(!confirm('Excluir este material da lista? O registro será inativado para preservar o histórico.'))return;try{const {error}=await sb.from('products').update({active:false}).eq('id',id);if(error)throw error;toast('Material inativado.');await loadProducts()}catch(e){toast(e.message,true)}}
-function movementModal(kind){if(!products.length){toast('Cadastre um material primeiro.',true);return}openModal(kind==='ENTRADA'?'Registrar entrada':'Registrar saída',`<label>Material</label><select class="field" id="fproduct">${products.map(p=>`<option value="${p.id}">${esc(p.name)} — saldo ${p.quantity}</option>`).join('')}</select><label>Quantidade *</label><input class="field" id="fqty" type="number" min="0.01" step="0.01"><label>Observação</label><input class="field" id="fnote">`,kind)}
+function movementModal(kind){if(!products.length){toast('Cadastre um material primeiro.',true);return}openModal(kind==='ENTRADA'?'Registrar entrada':'Registrar saída',`<label>Código do material *</label><input class="field" id="fcodeMove" inputmode="text" autocomplete="off" placeholder="Digite ou leia o código de barras"><div id="codehint" class="muted" style="font-size:12px;margin-top:7px">Informe o código para localizar o material.</div><input id="fproduct" type="hidden"><label>Quantidade *</label><input class="field" id="fqty" type="number" min="0.001" step="0.001"><label>Observação</label><input class="field" id="fnote" placeholder="Opcional">`,kind);$('fcodeMove').addEventListener('input',resolveMovementCode);$('fcodeMove').focus()}
+function resolveMovementCode(){const code=$('fcodeMove').value.trim().toLocaleLowerCase('pt-BR');const p=products.find(x=>String(x.code||'').trim().toLocaleLowerCase('pt-BR')===code);$('fproduct').value=p?String(p.id):'';$('codehint').textContent=p?`${p.name} | Saldo atual: ${p.quantity} ${p.unit}`:(code?'Código não encontrado. Confira ou cadastre o código do material.':'Informe o código para localizar o material.');$('codehint').style.color=p?'#168052':'#718096'}
 async function saveModal(){
  try{
   const name=$('fname')?.value.trim();
@@ -104,7 +105,7 @@ async function saveModal(){
    if(result.error)throw result.error;
    toast(modalMode==='product'?'Material cadastrado.':'Material atualizado.');
   }else{
-   const {error}=await sb.rpc('register_stock_movement',{p_product_id:Number($('fproduct').value),p_kind:modalMode,p_quantity:Number($('fqty').value),p_note:$('fnote').value});if(error)throw error;toast('Movimentação registrada.');
+   if(!$('fproduct').value)throw Error('Informe um código de material válido.');if(!Number($('fqty').value)||Number($('fqty').value)<=0)throw Error('Informe uma quantidade maior que zero.');const {error}=await sb.rpc('register_stock_movement',{p_product_id:Number($('fproduct').value),p_kind:modalMode,p_quantity:Number($('fqty').value),p_note:$('fnote').value});if(error)throw error;toast('Movimentação registrada e vinculada ao seu usuário.');
   }
   closeModal();await loadProducts();await loadCharts();
  }catch(e){toast(e.message,true)}
