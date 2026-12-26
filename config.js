@@ -3,5 +3,5 @@
 // Configuração do Supabase
 window.CEC_CONFIG = {
     SUPABASE_URL: "https://fokmphjqbltjklfbland.supabase.co",
-    SUPABASE_ANON_KEY: "sb_publishable_SUA_CHAVE_PUBLICA"
+    SUPABASE_ANON_KEY: "sb_publishable_ULmE4MLunwz6I_WN60ZIkA_DbSJSQg0"
 };
