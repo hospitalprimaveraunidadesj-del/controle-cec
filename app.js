@@ -1,122 +1,22 @@
-const $=id=>document.getElementById(id);
-let sb=null,session=null,products=[],modalMode=null,isAdmin=false;
-function toast(msg,bad=false){$('toast').textContent=msg;$('toast').classList.remove('hidden','bad');if(bad)$('toast').classList.add('bad');setTimeout(()=>$('toast').classList.add('hidden'),4000)}
-function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function configured(){const c=window.CEC_CONFIG||{};return c.SUPABASE_URL&&c.SUPABASE_ANON_KEY&&!c.SUPABASE_URL.includes('COLE_AQUI')&&!c.SUPABASE_ANON_KEY.includes('COLE_AQUI')}
-let recoveryMode=false;
-function showLogin(){
- recoveryMode=false;
- ['dashboard','userbox','recovery','forgot'].forEach(id=>$(id).classList.add('hidden'));
- $('login').classList.remove('hidden');
-}
-function showRecovery(){
- recoveryMode=true;
- ['dashboard','userbox','login','forgot'].forEach(id=>$(id).classList.add('hidden'));
- $('recovery').classList.remove('hidden');
-}
-async function init(){
- if(!configured()){$('setup').classList.remove('hidden');return}
- sb=window.supabase.createClient(CEC_CONFIG.SUPABASE_URL,CEC_CONFIG.SUPABASE_ANON_KEY);
- // Captura explicitamente o retorno de recuperação (fragmento do URL).
- const hash=new URLSearchParams(location.hash.replace(/^#/,''));
- const access_token=hash.get('access_token'),refresh_token=hash.get('refresh_token'),type=hash.get('type');
- if(type==='recovery' && access_token && refresh_token){
-   const {error}=await sb.auth.setSession({access_token,refresh_token});
-   if(error){$('recoveryerror').textContent='Link inválido ou expirado. Solicite outro link.';$('recoveryerror').classList.remove('hidden');showRecovery();}
-   else showRecovery();
- }
- sb.auth.onAuthStateChange((event,s)=>{
-   session=s;
-   if(event==='PASSWORD_RECOVERY'){showRecovery();return}
-   if(recoveryMode)return;
-   if(s)showApp();else showLogin();
- });
- const {data}=await sb.auth.getSession();session=data?.session||null;
- if(type==='recovery'){showRecovery();return}
- if(session)await showApp();else showLogin();
-}
-async function requestPasswordRecovery(){
- const email=$('recoveryemail').value.trim();$('forgoterror').classList.add('hidden');
- if(!email){$('forgoterror').textContent='Informe seu e-mail.';$('forgoterror').classList.remove('hidden');return}
- const b=$('sendrecoverybtn');b.disabled=true;b.textContent='Enviando...';
- try{
-   const redirectTo=location.origin+location.pathname;
-   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo});
-   if(error)throw error;
-   $('forgoterror').textContent='Solicitação enviada. Verifique sua caixa de entrada e a pasta de spam.';$('forgoterror').classList.remove('hidden');
- }catch(e){$('forgoterror').textContent=e.message;$('forgoterror').classList.remove('hidden')}
- finally{b.disabled=false;b.textContent='Enviar link de recuperação'}
-}
-async function saveNewPassword(){
- const p=$('newpassword').value,c=$('confirmpassword').value;$('recoveryerror').classList.add('hidden');
- if(p.length<8){$('recoveryerror').textContent='A senha deve ter pelo menos 8 caracteres.';$('recoveryerror').classList.remove('hidden');return}
- if(p!==c){$('recoveryerror').textContent='As senhas não conferem.';$('recoveryerror').classList.remove('hidden');return}
- const b=$('savepasswordbtn');b.disabled=true;b.textContent='Salvando...';
- try{
-   const {error}=await sb.auth.updateUser({password:p});if(error)throw error;
-   await sb.auth.signOut();history.replaceState(null,document.title,location.pathname+location.search);
-   $('newpassword').value='';$('confirmpassword').value='';recoveryMode=false;showLogin();
-   $('loginerror').textContent='Senha atualizada. Entre com sua nova senha.';$('loginerror').classList.remove('hidden');
- }catch(e){$('recoveryerror').textContent=e.message;$('recoveryerror').classList.remove('hidden')}
- finally{b.disabled=false;b.textContent='Salvar nova senha'}
-}
-async function showApp(){
- ['login','setup','forgot','recovery'].forEach(id=>$(id).classList.add('hidden'));
- $('dashboard').classList.remove('hidden');$('userbox').classList.remove('hidden');$('useremail').textContent=session?.user?.email||'';
- await loadProfile();await loadProducts();await loadCharts();
-}
-async function loadProfile(){
- try{const {data,error}=await sb.from('profiles').select('role').eq('id',session.user.id).maybeSingle();if(error)throw error;const roles=[data?.role,session?.user?.app_metadata?.role].map(v=>String(v||'').trim().toUpperCase());isAdmin=roles.some(v=>['ADMIN','ADM','ADMINISTRADOR'].includes(v));}
- catch(e){isAdmin=false;console.warn('Perfil/permissão:',e.message)}
- $('adminbadge').classList.toggle('hidden',!isAdmin);
-}
-async function signIn(){const b=$('loginbtn');b.disabled=true;b.textContent='Entrando...';$('loginerror').classList.add('hidden');try{const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error}catch(e){$('loginerror').textContent=e.message;$('loginerror').classList.remove('hidden')}finally{b.disabled=false;b.textContent='Entrar'}}
-async function loadProducts(){try{const {data,error}=await sb.from('products').select('*').eq('active',true).order('name');if(error)throw error;products=data||[];renderProducts()}catch(e){toast(e.message,true)}}
-function renderProducts(){
- const q=$('search').value.toLowerCase(),list=products.filter(p=>(p.name+' '+(p.code||'')).toLowerCase().includes(q));
- $('count').textContent=products.length;$('lowcount').textContent=products.filter(p=>Number(p.quantity)<=Number(p.min_stock)).length;$('totalqty').textContent=products.reduce((a,p)=>a+Number(p.quantity),0);
- $('tabletitle').textContent='Materiais';$('actionshead').classList.toggle('hidden',!isAdmin);
- $('thead').innerHTML=`<tr><th>Código</th><th>Material</th><th>Saldo</th><th>Unidade</th><th>Mínimo</th><th>Setor / Local</th><th>Situação</th>${isAdmin?'<th>Ações</th>':''}</tr>`;
- $('tbody').innerHTML=list.map(p=>`<tr><td>${esc(p.code||'—')}</td><td><b>${esc(p.name)}</b></td><td>${p.quantity}</td><td>${esc(p.unit)}</td><td>${p.min_stock}</td><td>${esc(p.location||'—')}</td><td class="${Number(p.quantity)<=Number(p.min_stock)?'low':'normal'}">${Number(p.quantity)<=Number(p.min_stock)?'Estoque baixo':'Normal'}</td>${isAdmin?`<td><div class="row-actions"><button class="btn btn-light btn-small" onclick="editProduct(${p.id})">Editar</button><button class="btn btn-light btn-small" onclick="deactivateProduct(${p.id})">Excluir</button></div></td>`:''}</tr>`).join('')||`<tr><td colspan="${isAdmin?8:7}">Nenhum material encontrado.</td></tr>`;
-}
-function drawCharts(movements=[]){
- const low=products.filter(p=>Number(p.quantity)<=Number(p.min_stock)).length,normal=products.length-low,max=Math.max(products.length,1);
- $('stockchart').innerHTML=[['Dentro do mínimo',low,'low'],['Estoque normal',normal,'']].map(([n,v,c])=>`<div class="chart-row"><span>${n}</span><div class="chart-track"><div class="chart-fill ${c}" style="width:${v/max*100}%"></div></div><b>${v}</b></div>`).join('');
- const ent=movements.filter(m=>m.kind==='ENTRADA').length,sai=movements.filter(m=>m.kind==='SAIDA').length,mx=Math.max(ent,sai,1);
- $('movementchart').innerHTML=[['Entradas',ent,''],['Saídas',sai,'out']].map(([n,v,c])=>`<div class="chart-row"><span>${n}</span><div class="chart-track"><div class="chart-fill ${c}" style="width:${v/mx*100}%"></div></div><b>${v}</b></div>`).join('');
-}
-async function loadCharts(){try{const {data,error}=await sb.from('movements').select('kind').order('created_at',{ascending:false}).limit(100);if(error)throw error;drawCharts(data||[])}catch(e){drawCharts([])}}
-function openModal(title,html,mode){modalMode=mode;$('modal-title').textContent=title;$('modal-content').innerHTML=html;$('modal').classList.remove('hidden')}
-function closeModal(){$('modal').classList.add('hidden')}
+const $=id=>document.getElementById(id);let sb=null,session=null,products=[],movements=[],audits=[],mode=null,charts={};
+function toast(m,bad=false){$('toast').textContent=m;$('toast').classList.remove('hidden','bad');if(bad)$('toast').classList.add('bad');setTimeout(()=>$('toast').classList.add('hidden'),3500)}
+function esc(v){return String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function configured(){let c=window.CEC_CONFIG||{};return c.SUPABASE_URL&&c.SUPABASE_ANON_KEY&&!c.SUPABASE_ANON_KEY.includes('COLE_AQUI')}
+async function init(){if(!configured()){$('setup').classList.remove('hidden');return}sb=window.supabase.createClient(CEC_CONFIG.SUPABASE_URL,CEC_CONFIG.SUPABASE_ANON_KEY);let {data}=await sb.auth.getSession();session=data.session;if(session)showApp();else $('login').classList.remove('hidden');sb.auth.onAuthStateChange((_e,s)=>{session=s;if(s)showApp();else location.reload()})}
+async function signIn(){let b=$('loginbtn');b.disabled=true;b.textContent='Autenticando...';try{let {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error}catch(e){$('loginerror').textContent=e.message;$('loginerror').classList.remove('hidden')}finally{b.disabled=false;b.textContent='Entrar no sistema'}}
+async function showApp(){$('login').classList.add('hidden');$('app').classList.remove('hidden');$('useremail').textContent=session?.user?.email||'';$('today').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});await reloadAll()}
+async function reloadAll(){await loadProducts();await loadMovements();await loadAudits();renderOverview()}
+async function loadProducts(){let {data,error}=await sb.from('products').select('*').eq('active',true).order('name');if(error){toast(error.message,true);return}products=data||[];renderStock()}
+async function loadMovements(){let {data,error}=await sb.from('movements').select('id,kind,quantity,balance_after,note,created_at,products(name),profiles(email)').order('id',{ascending:false}).limit(1000);if(error){toast(error.message,true);return}movements=data||[];renderHistory()}
+async function loadAudits(){let {data,error}=await sb.from('audit_logs').select('action,details,created_at,profiles(email)').order('id',{ascending:false}).limit(1000);if(error){toast(error.message,true);return}audits=data||[];renderAudit()}
+function low(p){return Number(p.quantity)<=Number(p.min_stock)}function renderStock(){let q=$('search')?.value?.toLowerCase()||'',f=$('stock-filter')?.value||'all';let list=products.filter(p=>(`${p.name} ${p.code||''}`).toLowerCase().includes(q)&&(f==='all'||(f==='low'?low(p):!low(p))));$('stock-body').innerHTML=list.map(p=>`<tr><td>${esc(p.code)}</td><td><b>${esc(p.name)}</b></td><td><b>${esc(p.quantity)}</b></td><td>${esc(p.unit)}</td><td>${esc(p.min_stock)}</td><td>${esc(p.location)}</td><td><span class="pill ${low(p)?'low':'ok'}">${low(p)?'Estoque crítico':'Normal'}</span></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Nenhum material encontrado.</td></tr>'}
+function renderHistory(){let q=$('history-search')?.value?.toLowerCase()||'',kind=$('history-kind')?.value||'all';let list=movements.filter(x=>(kind==='all'||x.kind===kind)&&(`${x.products?.name||''} ${x.profiles?.email||''} ${x.note||''}`).toLowerCase().includes(q));$('history-body').innerHTML=list.map(x=>`<tr><td>${fmt(x.created_at)}</td><td>${esc(x.products?.name)}</td><td><span class="pill ${x.kind==='ENTRADA'?'in':'out'}">${esc(x.kind)}</span></td><td>${esc(x.quantity)}</td><td>${esc(x.balance_after)}</td><td>${esc(x.profiles?.email)}</td><td>${esc(x.note)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">Nenhuma movimentação encontrada.</td></tr>';$('recent-body').innerHTML=movements.slice(0,6).map(x=>`<tr><td>${fmt(x.created_at)}</td><td>${esc(x.products?.name)}</td><td><span class="pill ${x.kind==='ENTRADA'?'in':'out'}">${esc(x.kind)}</span></td><td>${esc(x.quantity)}</td><td>${esc(x.profiles?.email)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Sem movimentações registradas.</td></tr>'}
+function renderAudit(){let q=$('audit-search')?.value?.toLowerCase()||'';let list=audits.filter(x=>`${x.profiles?.email||''} ${x.action||''} ${JSON.stringify(x.details||'')}`.toLowerCase().includes(q));$('audit-body').innerHTML=list.map(x=>`<tr><td>${fmt(x.created_at)}</td><td>${esc(x.profiles?.email)}</td><td>${esc(x.action)}</td><td>${esc(typeof x.details==='object'?JSON.stringify(x.details):x.details)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Nenhum evento encontrado.</td></tr>'}
+function renderOverview(){$('kpi-products').textContent=products.length;$('kpi-units').textContent=products.reduce((a,p)=>a+Number(p.quantity||0),0).toLocaleString('pt-BR');$('kpi-low').textContent=products.filter(low).length;$('kpi-moves').textContent=movements.filter(x=>Date.now()-new Date(x.created_at).getTime()<30*864e5).length;let labels=[],ins=[],outs=[];for(let i=6;i>=0;i--){let d=new Date();d.setDate(d.getDate()-i);let key=d.toLocaleDateString('pt-BR');labels.push(d.toLocaleDateString('pt-BR',{weekday:'short'}));let day=movements.filter(x=>new Date(x.created_at).toLocaleDateString('pt-BR')===key);ins.push(day.filter(x=>x.kind==='ENTRADA').reduce((a,x)=>a+Number(x.quantity),0));outs.push(day.filter(x=>x.kind==='SAIDA').reduce((a,x)=>a+Number(x.quantity),0))}Object.values(charts).forEach(c=>c?.destroy());charts.move=new Chart($('movementChart'),{type:'bar',data:{labels,datasets:[{label:'Entradas',data:ins,backgroundColor:'#299c83',borderRadius:5},{label:'Saídas',data:outs,backgroundColor:'#e0a04c',borderRadius:5}]},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:7}}},scales:{y:{beginAtZero:true,grid:{color:'#edf1f4'}},x:{grid:{display:false}}}}});let normal=products.filter(p=>!low(p)).length,critical=products.length-normal;charts.stock=new Chart($('stockChart'),{type:'doughnut',data:{labels:['Normal','Crítico'],datasets:[{data:[normal,critical],backgroundColor:['#299c83','#e0a04c'],borderWidth:0,hoverOffset:4}]},options:{cutout:'72%',plugins:{legend:{display:false}}}})}
+function fmt(v){return v?new Date(v).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'—'}
+function navigate(view){document.querySelectorAll('.view').forEach(x=>x.classList.add('hidden'));$('view-'+view).classList.remove('hidden');document.querySelectorAll('.nav[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===view));$('page-title').textContent=({overview:'Visão geral',stock:'Materiais e estoque',history:'Movimentações',audit:'Auditoria'})[view]}
+function openModal(title,html,m){mode=m;$('modal-title').textContent=title;$('modal-content').innerHTML=html;$('modal').classList.remove('hidden')}function closeModal(){$('modal').classList.add('hidden')}
 function productModal(){openModal('Cadastrar material',`<label>Código</label><input class="field" id="fcode"><label>Nome do material *</label><input class="field" id="fname"><label>Unidade</label><input class="field" id="funit" value="UN"><label>Estoque mínimo</label><input class="field" id="fmin" type="number" min="0" step="0.01" value="0"><label>Setor / localização</label><input class="field" id="floc">`,'product')}
-window.editProduct=id=>{const p=products.find(x=>x.id===id);if(!p)return;openModal('Editar material',`<input id="fid" type="hidden" value="${p.id}"><label>Código</label><input class="field" id="fcode" value="${esc(p.code||'')}"><label>Nome do material *</label><input class="field" id="fname" value="${esc(p.name)}"><label>Unidade</label><input class="field" id="funit" value="${esc(p.unit)}"><label>Estoque mínimo</label><input class="field" id="fmin" type="number" min="0" step="0.01" value="${p.min_stock}"><label>Setor / localização</label><input class="field" id="floc" value="${esc(p.location||'')}">`,'editproduct')}
-window.deactivateProduct=async id=>{if(!confirm('Excluir este material da lista? O registro será inativado para preservar o histórico.'))return;try{const {error}=await sb.from('products').update({active:false}).eq('id',id);if(error)throw error;toast('Material inativado.');await loadProducts()}catch(e){toast(e.message,true)}}
-function movementModal(kind){if(!products.length){toast('Cadastre um material primeiro.',true);return}openModal(kind==='ENTRADA'?'Registrar entrada':'Registrar saída',`<label>Código do material *</label><input class="field" id="fcodeMove" inputmode="text" autocomplete="off" placeholder="Digite ou leia o código de barras"><div id="codehint" class="muted" style="font-size:12px;margin-top:7px">Informe o código para localizar o material.</div><input id="fproduct" type="hidden"><label>Quantidade *</label><input class="field" id="fqty" type="number" min="0.001" step="0.001"><label>Observação</label><input class="field" id="fnote" placeholder="Opcional">`,kind);$('fcodeMove').addEventListener('input',resolveMovementCode);$('fcodeMove').focus()}
-function resolveMovementCode(){const code=$('fcodeMove').value.trim().toLocaleLowerCase('pt-BR');const p=products.find(x=>String(x.code||'').trim().toLocaleLowerCase('pt-BR')===code);$('fproduct').value=p?String(p.id):'';$('codehint').textContent=p?`${p.name} | Saldo atual: ${p.quantity} ${p.unit}`:(code?'Código não encontrado. Confira ou cadastre o código do material.':'Informe o código para localizar o material.');$('codehint').style.color=p?'#168052':'#718096'}
-async function saveModal(){
- try{
-  const name=$('fname')?.value.trim();
-  if(modalMode==='product'||modalMode==='editproduct'){
-   const payload={code:$('fcode').value.trim()||null,name,unit:$('funit').value.trim()||'UN',min_stock:Number($('fmin').value),location:$('floc').value.trim()};
-   if(!payload.name)throw Error('Informe o nome do material.');
-   let result;
-   if(modalMode==='product')result=await sb.from('products').insert(payload);
-   else result=await sb.from('products').update(payload).eq('id',Number($('fid').value));
-   if(result.error)throw result.error;
-   toast(modalMode==='product'?'Material cadastrado.':'Material atualizado.');
-  }else{
-   if(!$('fproduct').value)throw Error('Informe um código de material válido.');if(!Number($('fqty').value)||Number($('fqty').value)<=0)throw Error('Informe uma quantidade maior que zero.');const {error}=await sb.rpc('register_stock_movement',{p_product_id:Number($('fproduct').value),p_kind:modalMode,p_quantity:Number($('fqty').value),p_note:$('fnote').value});if(error)throw error;toast('Movimentação registrada e vinculada ao seu usuário.');
-  }
-  closeModal();await loadProducts();await loadCharts();
- }catch(e){toast(e.message,true)}
-}
-async function showHistory(){try{const {data,error}=await sb.from('movements').select('id,kind,quantity,balance_after,note,created_at,products(name),profiles(email)').order('id',{ascending:false}).limit(300);if(error)throw error;renderReport('Histórico',['Data','Material','Tipo','Quantidade','Saldo após','Usuário','Observação'],(data||[]).map(x=>[new Date(x.created_at).toLocaleString('pt-BR'),x.products?.name,x.kind,x.quantity,x.balance_after,x.profiles?.email||'Usuário não identificado',x.note]))}catch(e){toast('Falha ao carregar histórico: '+e.message,true)}}
-async function showAudit(){try{const {data,error}=await sb.from('audit_logs').select('action,details,created_at,user_id,profiles(email)').order('id',{ascending:false}).limit(300);if(error)throw error;renderReport('Auditoria',['Data','Usuário','Ação','Detalhes'],(data||[]).map(x=>[new Date(x.created_at).toLocaleString('pt-BR'),x.profiles?.email||x.user_id,x.action,x.details]))}catch(e){toast('Falha ao carregar auditoria: '+e.message,true)}}
-function renderReport(title,heads,rows){$('tabletitle').textContent=title;$('search').value='';$('thead').innerHTML='<tr>'+heads.map(h=>`<th>${esc(h)}</th>`).join('')+'</tr>';$('tbody').innerHTML=rows.map(r=>'<tr>'+r.map(v=>`<td>${esc(v)}</td>`).join('')+'</tr>').join('')||'<tr><td>Sem registros.</td></tr>'}
-$('loginbtn').addEventListener('click',signIn);
-$('forgotbtn').addEventListener('click',()=>{$('login').classList.add('hidden');$('forgot').classList.remove('hidden');$('forgoterror').classList.add('hidden')});
-$('backloginbtn').addEventListener('click',showLogin);$('sendrecoverybtn').addEventListener('click',requestPasswordRecovery);$('savepasswordbtn').addEventListener('click',saveNewPassword);
-$('password').addEventListener('keydown',e=>{if(e.key==='Enter')signIn()});$('logout').addEventListener('click',()=>sb.auth.signOut());
-$('newproduct').addEventListener('click',productModal);$('entry').addEventListener('click',()=>movementModal('ENTRADA'));$('exit').addEventListener('click',()=>movementModal('SAIDA'));$('history').addEventListener('click',showHistory);$('audit').addEventListener('click',showAudit);
-$('refresh').addEventListener('click',async()=>{await loadProducts();await loadCharts()});$('search').addEventListener('input',renderProducts);$('closemodal').addEventListener('click',closeModal);$('cancelmodal').addEventListener('click',closeModal);$('savemodal').addEventListener('click',saveModal);
-init();
+function movementModal(kind){if(!products.length){toast('Cadastre um material primeiro.',true);return}openModal(kind==='ENTRADA'?'Registrar entrada':'Registrar saída',`<label>Material</label><select class="field" id="fproduct">${products.map(p=>`<option value="${p.id}">${esc(p.name)} — saldo ${p.quantity}</option>`).join('')}</select><label>Quantidade *</label><input class="field" id="fqty" type="number" min="0.01" step="0.01"><label>Observação / justificativa</label><input class="field" id="fnote" placeholder="Informe o motivo da movimentação">`,kind)}
+async function saveModal(){try{if(mode==='product'){let payload={code:$('fcode').value.trim()||null,name:$('fname').value.trim(),unit:$('funit').value.trim()||'UN',min_stock:Number($('fmin').value),location:$('floc').value.trim()};if(!payload.name)throw Error('Informe o nome do material.');let {error}=await sb.from('products').insert(payload);if(error)throw error;toast('Material cadastrado com sucesso.')}else{let qty=Number($('fqty').value);if(!(qty>0))throw Error('Informe uma quantidade válida.');let {error}=await sb.rpc('register_stock_movement',{p_product_id:Number($('fproduct').value),p_kind:mode,p_quantity:qty,p_note:$('fnote').value.trim()});if(error)throw error;toast('Movimentação registrada e enviada para auditoria.')}closeModal();await reloadAll()}catch(e){toast(e.message,true)}}
+function csv(name,rows){let data='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+$('loginbtn').addEventListener('click',signIn);$('password').addEventListener('keydown',e=>{if(e.key==='Enter')signIn()});$('logout').addEventListener('click',()=>sb.auth.signOut());$('refresh').addEventListener('click',reloadAll);$('newproduct').addEventListener('click',productModal);$('entry').addEventListener('click',()=>movementModal('ENTRADA'));$('exit').addEventListener('click',()=>movementModal('SAIDA'));$('closemodal').addEventListener('click',closeModal);$('cancelmodal').addEventListener('click',closeModal);$('savemodal').addEventListener('click',saveModal);$('search').addEventListener('input',renderStock);$('stock-filter').addEventListener('change',renderStock);$('history-search').addEventListener('input',renderHistory);$('history-kind').addEventListener('change',renderHistory);$('audit-search').addEventListener('input',renderAudit);$('export-history').addEventListener('click',()=>csv('historico-movimentacoes.csv',[['Data','Material','Tipo','Quantidade','Saldo após','Responsável','Observação'],...movements.map(x=>[fmt(x.created_at),x.products?.name,x.kind,x.quantity,x.balance_after,x.profiles?.email,x.note])]));$('export-audit').addEventListener('click',()=>csv('trilha-auditoria.csv',[['Data','Responsável','Ação','Detalhes'],...audits.map(x=>[fmt(x.created_at),x.profiles?.email,x.action,JSON.stringify(x.details)])]));document.querySelectorAll('.nav[data-view]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.go)));init();
